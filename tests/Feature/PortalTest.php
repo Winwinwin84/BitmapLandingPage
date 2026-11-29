@@ -108,6 +108,33 @@ class PortalTest extends TestCase
         $response->assertSee('id="nav-loading-pill"', false);
     }
 
+    public function test_currency_page_renders_the_converter(): void
+    {
+        $response = $this->get('/currency');
+
+        $response->assertStatus(200);
+        $response->assertSee('Currency Converter');
+        $response->assertSee('id="currency-tool"', false);
+        $response->assertSee('id="cc-grid"', false);
+        $response->assertSee('id="cc-modal"', false);
+    }
+
+    public function test_quick_bookmarks_currency_converter_links_to_currency_page(): void
+    {
+        Bookmark::create([
+            'label' => 'Currency Converter',
+            'url' => '/currency',
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSee('Currency Converter');
+        $response->assertSee('href="/currency"', false);
+        $response->assertSee('data-nav-loading="Opening Currency Converter…"', false);
+    }
+
     public function test_health_check_endpoint_returns_ok(): void
     {
         $response = $this->get('/up');

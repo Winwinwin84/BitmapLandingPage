@@ -26,6 +26,13 @@ class PortalController extends Controller
         ]);
     }
 
+    public function showCurrency()
+    {
+        return view('currency', [
+            'settings' => PortalSetting::current(),
+        ]);
+    }
+
     public function pingServices()
     {
         $services = Service::pingAll();
