@@ -33,9 +33,9 @@ class PortalSetting extends Model
     public static function defaultLocations(): array
     {
         return [
-            ['name' => 'Head Office', 'address' => '1 Harbour Drive, Singapore 068816'],
-            ['name' => 'North Studio', 'address' => '22 Bukit Batok Street 22, Singapore 659572'],
-            ['name' => 'East Depot', 'address' => '45 Geylang Road #03-02, Singapore 389280'],
+            ['name' => 'Bitmap KL Office', 'address' => 'S-03-06, Emporis, Persiaran Surian, Kota Damansara, 47810 Petaling Jaya, Selangor'],
+            ['name' => 'Bitmap Penang Office', 'address' => 'R-02-12, Setia Triangle, Persiaran Kelicap, 11900 Bayan Lepas, Pulau Pinang, Malaysia'],
+            ['name' => 'Accusys Singapore Office', 'address' => 'Kampong Ubi Industrial Estate, 3015A Ubi Road 1 Unit No: #05, 07 Ubi Rd 1, Singapore 408705'],
         ];
     }
 
