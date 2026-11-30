@@ -865,3 +865,98 @@ body.is-navigating { cursor: progress; }
 @media (max-width: 420px) {
   .cc-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- 2048 Game Page ---------- */
+.g4-wrap {
+  --g4-move: 140ms;
+  --g4-move-ease: cubic-bezier(0.34, 1.15, 0.64, 1);
+  --g4-board: #E4D9C6;
+  --g4-cell: rgba(255, 253, 249, .55);
+  --g4-overlay: rgba(246, 241, 232, .8);
+  max-width: 480px; margin: 18px auto 0;
+}
+[data-theme='night'] .g4-wrap {
+  --g4-board: #3B2F27;
+  --g4-cell: rgba(255, 253, 249, .06);
+  --g4-overlay: rgba(27, 21, 18, .85);
+}
+.g4-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.g4-title { font-size: 2.4rem; line-height: 1; }
+.g4-sub { font-size: .84rem; color: var(--muted); margin: 6px 0 0; }
+.g4-scores { display: flex; gap: 8px; }
+.g4-score-box {
+  background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: var(--shadow); padding: 7px 18px; text-align: center; min-width: 78px;
+}
+.g4-label {
+  font-size: .64rem; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.g4-value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g4-actions {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; flex-wrap: wrap; margin: 16px 0 14px;
+}
+.g4-hint { font-size: .78rem; color: var(--muted); }
+.g4-board-wrap { position: relative; }
+.g4-board {
+  position: relative; background: var(--g4-board); border-radius: 10px;
+  padding: 10px; display: grid; grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr); gap: 10px; aspect-ratio: 1;
+  touch-action: none; overflow: hidden;
+}
+.g4-cell { background: var(--g4-cell); border-radius: 6px; }
+
+/* Outer tile: pure positioner, animated with transform: translate() */
+.g4-tile {
+  position: absolute; left: 0; top: 0;
+  transition: transform var(--g4-move) var(--g4-move-ease);
+  will-change: transform;
+}
+.g4-tile.no-anim { transition: none; }
+
+/* Inner tile: the visual, animated with scale (never fights the slide) */
+.g4-tile-inner {
+  width: 100%; height: 100%; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 2.6rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+.g4-tile.new .g4-tile-inner { animation: g4-appear 190ms ease backwards; }
+.g4-tile.merged .g4-tile-inner { animation: g4-pop 180ms ease; }
+@keyframes g4-appear { from { opacity: 0; transform: scale(0.25); } }
+@keyframes g4-pop {
+  0%   { transform: scale(0.75); }
+  55%  { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* Classic 2048 tile palette — warm tones that sit well in both themes */
+.g4-t2    { background: #EEE4DA; color: #776E65; }
+.g4-t4    { background: #EDE0C8; color: #776E65; }
+.g4-t8    { background: #F2B179; color: #F9F6F2; }
+.g4-t16   { background: #F59563; color: #F9F6F2; }
+.g4-t32   { background: #F67C5F; color: #F9F6F2; }
+.g4-t64   { background: #F65E3B; color: #F9F6F2; }
+.g4-t128  { background: #EDCF72; color: #F9F6F2; font-size: 2.2rem; }
+.g4-t256  { background: #EDCC61; color: #F9F6F2; font-size: 2.2rem; }
+.g4-t512  { background: #EDC850; color: #F9F6F2; font-size: 2.2rem; }
+.g4-t1024 { background: #EDC53F; color: #F9F6F2; font-size: 1.75rem; }
+.g4-t2048 { background: #EDC22E; color: #F9F6F2; font-size: 1.75rem; }
+.g4-tsuper { background: #3C3A32; color: #F9F6F2; font-size: 1.75rem; }
+
+.g4-overlay {
+  position: absolute; inset: 0; background: var(--g4-overlay); border-radius: 10px;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; z-index: 10; animation: g4-appear .3s ease;
+}
+.g4-overlay.show { display: flex; }
+.g4-overlay h2 { font-family: var(--font-serif); font-size: 2.4rem; color: var(--ink); }
+
+@media (max-width: 520px) {
+  .g4-title { font-size: 1.9rem; }
+  .g4-board { padding: 8px; gap: 8px; }
+  .g4-tile-inner { font-size: 1.9rem; }
+  .g4-t128, .g4-t256, .g4-t512 { font-size: 1.6rem; }
+  .g4-t1024, .g4-t2048, .g4-tsuper { font-size: 1.3rem; }
+}

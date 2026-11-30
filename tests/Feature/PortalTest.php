@@ -135,6 +135,33 @@ class PortalTest extends TestCase
         $response->assertSee('data-nav-loading="Opening Currency Converter…"', false);
     }
 
+    public function test_game_2048_page_renders_the_board(): void
+    {
+        $response = $this->get('/2048');
+
+        $response->assertStatus(200);
+        $response->assertSee('2048');
+        $response->assertSee('id="game-2048"', false);
+        $response->assertSee('id="g4-board"', false);
+        $response->assertSee('id="g4-overlay"', false);
+    }
+
+    public function test_quick_bookmarks_2048_game_links_to_game_page(): void
+    {
+        Bookmark::create([
+            'label' => '2048 Game',
+            'url' => '/2048',
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSee('2048 Game');
+        $response->assertSee('href="/2048"', false);
+        $response->assertSee('data-nav-loading="Opening 2048 Game…"', false);
+    }
+
     public function test_health_check_endpoint_returns_ok(): void
     {
         $response = $this->get('/up');

@@ -98,10 +98,11 @@ class StaffHubSeeder extends Seeder
         $bookmarks = [
             ['label' => 'Guest Wifi Pass', 'url' => '/wifi', 'sort_order' => 1],
             ['label' => 'Currency Converter', 'url' => '/currency', 'sort_order' => 2],
-            ['label' => 'Desk booking', 'url' => 'https://example.com/desks', 'sort_order' => 3],
-            ['label' => 'Leave request', 'url' => 'https://example.com/leave', 'sort_order' => 4],
-            ['label' => 'Printer queue', 'url' => 'http://print.local/queue', 'sort_order' => 5],
-            ['label' => 'Expenses', 'url' => 'https://example.com/expenses', 'sort_order' => 6],
+            ['label' => '2048 Game', 'url' => '/2048', 'sort_order' => 3],
+            ['label' => 'Desk booking', 'url' => 'https://example.com/desks', 'sort_order' => 4],
+            ['label' => 'Leave request', 'url' => 'https://example.com/leave', 'sort_order' => 5],
+            ['label' => 'Printer queue', 'url' => 'http://print.local/queue', 'sort_order' => 6],
+            ['label' => 'Expenses', 'url' => 'https://example.com/expenses', 'sort_order' => 7],
         ];
         foreach ($bookmarks as $bookmark) {
             Bookmark::create($bookmark);
