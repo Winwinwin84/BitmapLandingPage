@@ -102,14 +102,41 @@
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(combined);
   }
 
-  $$('.loc-item').forEach(item => {
-    item.addEventListener('click', event => {
-      const url = mapsUrl(item.dataset.mapName, item.dataset.mapAddress);
-      if (!url || url.includes('query=undefined')) return;
-      event.preventDefault();
-      window.location.href = url;
-    });
+  // Delegated so the handler survives refreshStaffPortal() replacing the panel markup.
+  document.addEventListener('click', event => {
+    const item = event.target.closest('.loc-item');
+    if (!item) return;
+    const url = mapsUrl(item.dataset.mapName, item.dataset.mapAddress);
+    if (!url || url.includes('query=undefined')) return;
+    event.preventDefault();
+    window.location.href = url;
   });
+
+  /**
+   * Rebuild the nested office_locations array from the admin form.
+   *
+   * FormData turns bracketed input names such as office_locations[0][name] into
+   * single flat keys, so Object.fromEntries() cannot produce the nested array the
+   * server validates. The entries have to be reassembled by hand.
+   *
+   * @param {HTMLFormElement} form
+   * @returns {Array<{name: string, address: string}>}
+   */
+  function collectOfficeLocations(form) {
+    const slots = [];
+
+    form.querySelectorAll('input[name^="office_locations["]').forEach((input) => {
+      const match = input.name.match(/^office_locations\[(\d+)\]\[(name|address)\]$/);
+      if (!match) return;
+      const index = Number(match[1]);
+      slots[index] = Object.assign({}, slots[index], { [match[2]]: input.value });
+    });
+
+    return slots.filter(Boolean).map((slot) => ({
+      name: (slot.name || '').trim(),
+      address: (slot.address || '').trim(),
+    }));
+  }
 
   /* ---------------- Theme ---------------- */
   function currentTheme() {
@@ -832,6 +859,10 @@
       e.preventDefault();
       const formData = new FormData(formSettings);
       const data = Object.fromEntries(formData.entries());
+      Object.keys(data).forEach((key) => {
+        if (key.startsWith('office_locations[')) delete data[key];
+      });
+      data.office_locations = collectOfficeLocations(formSettings);
       try {
         const res = await apiFetch(formSettings.action, {
           method: 'PUT',
