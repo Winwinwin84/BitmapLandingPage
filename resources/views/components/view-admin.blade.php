@@ -212,7 +212,7 @@
         @forelse($bookmarks as $b)
           <div class="row-item bookmark-row" data-id="{{ $b->id }}">
             <input data-f="label" value="{{ $b->label }}" maxlength="40" aria-label="Label">
-            <input data-f="url" value="{{ $b->url }}" placeholder="https://…" aria-label="URL">
+            <input data-f="url" value="{{ $b->url }}" placeholder="https://… or /path" aria-label="URL">
             <button type="button" class="tool-btn danger" data-act="del" title="Delete">🗑</button>
           </div>
         @empty

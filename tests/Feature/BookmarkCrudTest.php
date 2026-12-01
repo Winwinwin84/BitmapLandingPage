@@ -38,4 +38,34 @@ class BookmarkCrudTest extends TestCase
         $delResp->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('bookmarks', ['id' => $bm->id]);
     }
+
+    public function test_bookmark_urls_accept_internal_paths_and_reject_junk(): void
+    {
+        $user = User::factory()->create();
+
+        // Internal paths (like /currency) must be accepted, not just full URLs.
+        $create = $this->actingAs($user)->post('/admin/bookmarks', [
+            'label' => 'Currency Converter',
+            'url' => '/currency',
+        ]);
+        $create->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('bookmarks', ['label' => 'Currency Converter', 'url' => '/currency']);
+
+        $bm = Bookmark::where('label', 'Currency Converter')->first();
+
+        $update = $this->actingAs($user)->put("/admin/bookmarks/{$bm->id}", [
+            'label' => '2048 Game',
+            'url' => '/2048',
+        ]);
+        $update->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('bookmarks', ['label' => '2048 Game', 'url' => '/2048']);
+
+        // Junk that is neither a URL nor a path must be rejected.
+        $bad = $this->actingAs($user)->put("/admin/bookmarks/{$bm->id}", [
+            'label' => '2048 Game',
+            'url' => 'not a url',
+        ]);
+        $bad->assertSessionHasErrors('url');
+        $this->assertDatabaseHas('bookmarks', ['id' => $bm->id, 'url' => '/2048']);
+    }
 }
