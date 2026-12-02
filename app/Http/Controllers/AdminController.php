@@ -220,7 +220,7 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'label' => 'required|string|max:40',
-            'url' => 'required|url|max:255',
+            'url' => ['required', 'string', 'max:255', 'regex:#^(https?://.+|/.+)#'],
         ]);
 
         $maxOrder = Bookmark::max('sort_order') ?? 0;
@@ -239,7 +239,7 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'label' => 'required|string|max:40',
-            'url' => 'required|url|max:255',
+            'url' => ['required', 'string', 'max:255', 'regex:#^(https?://.+|/.+)#'],
             'sort_order' => 'nullable|integer',
         ]);
 

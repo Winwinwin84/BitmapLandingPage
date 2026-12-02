@@ -751,12 +751,15 @@
           url: row.querySelector('[data-f="url"]')?.value || 'https://',
         };
         try {
-          await apiFetch(`/admin/bookmarks/${id}`, {
+          const res = await apiFetch(`/admin/bookmarks/${id}`, {
             method: 'PUT',
             body: JSON.stringify(payload),
           });
+          if (!res.ok) throw new Error('validation failed');
           toast('Bookmark updated.');
-        } catch {}
+        } catch {
+          toast('Could not save the URL — use a full link (https://…) or a path starting with /');
+        }
       }, 500);
     });
 
@@ -802,7 +805,7 @@
             div.dataset.id = b.id;
             div.innerHTML = `
               <input data-f="label" value="${esc(b.label)}" maxlength="40" aria-label="Label">
-              <input data-f="url" value="${esc(b.url)}" placeholder="https://…" aria-label="URL">
+              <input data-f="url" value="${esc(b.url)}" placeholder="https://… or /path" aria-label="URL">
               <button type="button" class="tool-btn danger" data-act="del" title="Delete">🗑</button>
             `;
             adminBookmarks.appendChild(div);
