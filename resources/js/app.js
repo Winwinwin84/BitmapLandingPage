@@ -198,7 +198,30 @@
     if (txt) txt.textContent = text;
   }
 
+  /**
+   * Bundled wallpapers shipped with the app (public/wallpapers). Used directly
+   * in "local" mode and as the automatic fallback when Picsum is unreachable.
+   */
+  const LOCAL_WALLPAPERS = Array.from({ length: 30 }, (_, i) => `/wallpapers/wp${String(i + 1).padStart(2, '0')}.jpg`);
+  const LOCAL_ROTATION = [...LOCAL_WALLPAPERS].sort(() => Math.random() - 0.5);
+  const LOCAL_FLAG = 'staffhub-picsum-down';
+  let localIdx = -1;
+
+  function nextLocalWallpaper() {
+    localIdx = (localIdx + 1) % LOCAL_ROTATION.length;
+    return LOCAL_ROTATION[localIdx];
+  }
+
+  function picsumKnownDown() {
+    try { return sessionStorage.getItem(LOCAL_FLAG) === '1'; } catch (e) { return false; }
+  }
+
+  function markPicsumDown() {
+    try { sessionStorage.setItem(LOCAL_FLAG, '1'); } catch (e) {}
+  }
+
   function bgUrl() {
+    if (state.wallpaper.mode === 'local') return nextLocalWallpaper();
     if (state.wallpaper.mode === 'custom' && Array.isArray(state.wallpaper.customUrls)) {
       const urls = state.wallpaper.customUrls.filter(Boolean);
       if (urls.length) {
@@ -209,11 +232,63 @@
     return 'https://picsum.photos/1920/1080?random=' + Date.now() + '-' + Math.floor(Math.random() * 1e4);
   }
 
+  function srcNameFor(url) {
+    if (state.wallpaper.mode === 'custom' && state.wallpaper.mode !== 'local') return 'custom URL';
+    return url.startsWith('/wallpapers/') ? 'Bundled wallpapers' : 'Lorem Picsum';
+  }
+
   function showBokeh(msg) {
     document.body.classList.add('bg-bokeh');
     if (layerA) layerA.style.opacity = 0;
     if (layerB) layerB.style.opacity = 0;
     setBgStatus('fallback', msg);
+  }
+
+  function showImage(url, srcName) {
+    if (!layerA || !layerB) return;
+    const show = bg.showing === 'a' ? layerB : layerA;
+    const hide = bg.showing === 'a' ? layerA : layerB;
+    show.style.backgroundImage = `url("${url}")`;
+    void show.offsetWidth;
+    show.style.opacity = 1;
+    hide.style.opacity = 0;
+    bg.showing = bg.showing === 'a' ? 'b' : 'a';
+    try {
+      sessionStorage.setItem('staffhub-last-wallpaper', url);
+    } catch (e) {}
+    const t = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    setBgStatus('live', `Live · ${srcName} · updated ${t}`);
+  }
+
+  function loadImage(url, srcName) {
+    setBgStatus('idle', 'Loading fresh image…');
+    const shuffleBtn = $('#shuffle-btn');
+
+    const img = new Image();
+    let done = false;
+    const finish = fn => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (shuffleBtn) shuffleBtn.classList.remove('spinning');
+      fn();
+    };
+    const timer = setTimeout(() => finish(handleFailure), 8000);
+
+    function handleFailure() {
+      // Picsum unreachable: fall back to the bundled set and remember it
+      // for this session so later reloads skip the 8-second wait.
+      if (srcName === 'Lorem Picsum') {
+        markPicsumDown();
+        loadImage(nextLocalWallpaper(), 'Bundled wallpapers (Picsum unreachable)');
+        return;
+      }
+      showBokeh(`${srcName} unreachable — warm bokeh fallback active.`);
+    }
+
+    img.onload = () => finish(() => showImage(url, srcName));
+    img.onerror = () => finish(handleFailure);
+    img.src = url;
   }
 
   function refreshWallpaper(manual = false) {
@@ -226,41 +301,17 @@
       return;
     }
     document.body.classList.remove('bg-bokeh');
-    const url = bgUrl();
-    const srcName = state.wallpaper.mode === 'custom' ? 'custom URL' : 'Lorem Picsum';
-    setBgStatus('idle', 'Loading fresh image…');
     const shuffleBtn = $('#shuffle-btn');
     if (manual && shuffleBtn) shuffleBtn.classList.add('spinning');
 
-    const img = new Image();
-    let done = false;
-    const finish = fn => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (shuffleBtn) shuffleBtn.classList.remove('spinning');
-      fn();
-    };
-    const timer = setTimeout(() => finish(() => showBokeh('Image timed out (8 s) — showing warm bokeh instead.')), 8000);
-
-    img.onload = () => finish(() => {
-      if (!layerA || !layerB) return;
-      const show = bg.showing === 'a' ? layerB : layerA;
-      const hide = bg.showing === 'a' ? layerA : layerB;
-      show.style.backgroundImage = `url("${url}")`;
-      void show.offsetWidth;
-      show.style.opacity = 1;
-      hide.style.opacity = 0;
-      bg.showing = bg.showing === 'a' ? 'b' : 'a';
-      try {
-        sessionStorage.setItem('staffhub-last-wallpaper', url);
-      } catch (e) {}
-      const t = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      setBgStatus('live', `Live · ${srcName} · updated ${t}`);
-    });
-
-    img.onerror = () => finish(() => showBokeh(`${srcName} unreachable — warm bokeh fallback active.`));
-    img.src = url;
+    let url = bgUrl();
+    let srcName = srcNameFor(url);
+    // If Picsum already failed this session, go straight to the local set.
+    if (state.wallpaper.mode === 'picsum' && picsumKnownDown()) {
+      url = nextLocalWallpaper();
+      srcName = 'Bundled wallpapers (Picsum unreachable)';
+    }
+    loadImage(url, srcName);
   }
 
   function restartBgTimer() {
@@ -1125,7 +1176,8 @@
   // Instant wallpaper recovery from session cache to eliminate white / blank flash
   try {
     const cachedWp = sessionStorage.getItem('staffhub-last-wallpaper');
-    if (cachedWp && layerA && state.wallpaper.enabled) {
+    const cachedIsRemote = cachedWp && !cachedWp.startsWith('/wallpapers/');
+    if (cachedWp && layerA && state.wallpaper.enabled && !(cachedIsRemote && picsumKnownDown())) {
       layerA.style.backgroundImage = `url("${cachedWp}")`;
       layerA.style.opacity = 1;
       bg.showing = 'a';

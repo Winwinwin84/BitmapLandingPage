@@ -141,6 +141,7 @@
           <label for="adm-wp-source">Image source</label>
           <select id="adm-wp-source">
             <option value="picsum" {{ $settings->wallpaper_mode === 'picsum' ? 'selected' : '' }}>Lorem Picsum (random)</option>
+            <option value="local" {{ $settings->wallpaper_mode === 'local' ? 'selected' : '' }}>Bundled wallpapers (offline-safe)</option>
             <option value="custom" {{ $settings->wallpaper_mode === 'custom' ? 'selected' : '' }}>Custom URL list</option>
           </select>
         </div>

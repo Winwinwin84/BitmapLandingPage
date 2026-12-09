@@ -40,7 +40,7 @@ class AdminController extends Controller
             'wifi_encryption' => 'nullable|string|in:WPA,WEP,nopass',
             'theme' => 'nullable|in:day,night',
             'wallpaper_enabled' => 'sometimes|boolean',
-            'wallpaper_mode' => 'required|in:picsum,custom',
+            'wallpaper_mode' => 'required|in:picsum,local,custom',
             'wallpaper_custom_urls' => 'nullable',
             'wallpaper_interval' => 'required|integer|min:0',
             'wallpaper_blur' => 'required|integer|min:0|max:60',
