@@ -29,6 +29,9 @@ services:
       RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
       SEED_DATABASE: "${SEED_DATABASE:-false}"
       SEED_IF_EMPTY: "${SEED_IF_EMPTY:-true}"
+      SSO_SHARED_SECRET: "${SSO_SHARED_SECRET:-}"
+      SSO_TRACKER_URL: "${SSO_TRACKER_URL:-}"
+      SSO_TICKETING_URL: "${SSO_TICKETING_URL:-}"
     volumes:
       - app_storage:/var/www/html/storage
     depends_on:
