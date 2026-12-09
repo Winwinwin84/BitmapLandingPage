@@ -7,12 +7,14 @@ use App\Models\Notice;
 use App\Models\PortalSetting;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\StaffImportService;
 use Database\Seeders\StaffHubSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PDO;
 
 class AdminController extends Controller
 {
@@ -517,5 +519,54 @@ class AdminController extends Controller
         }
 
         return back()->with('status', 'User removed.');
+    }
+
+    /**
+     * Temporary migration tool: import staff users from the ticketing system
+     * database (admin only). Remove once the one-time migration is done.
+     */
+    public function importTicketingStaff(Request $request, StaffImportService $importer): RedirectResponse
+    {
+        abort_unless($request->user()?->is_admin, 403);
+
+        $data = $request->validate([
+            'source' => ['required', Rule::in(['pgsql', 'sqlite'])],
+            'host' => ['required_if:source,pgsql', 'nullable', 'string', 'max:120'],
+            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'database' => ['required_if:source,pgsql', 'nullable', 'string', 'max:120'],
+            'db_user' => ['required_if:source,pgsql', 'nullable', 'string', 'max:80'],
+            'db_password' => ['nullable', 'string', 'max:200'],
+            'path' => ['required_if:source,sqlite', 'nullable', 'string', 'max:500'],
+            'dry_run' => ['sometimes', 'boolean'],
+        ]);
+
+        $dryRun = $request->boolean('dry_run');
+
+        try {
+            $pdo = $data['source'] === 'sqlite'
+                ? new PDO('sqlite:'.$data['path'])
+                : new PDO(
+                    sprintf('pgsql:host=%s;port=%s;dbname=%s', $data['host'], $data['port'] ?? 5432, $data['database']),
+                    $data['db_user'],
+                    $data['db_password'] ?? '',
+                );
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+            $summary = $importer->importFrom($pdo, $dryRun);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['import' => 'Import failed: '.$e->getMessage()]);
+        }
+
+        $verb = $dryRun ? 'Dry run — would create' : 'Imported';
+
+        return back()->with('status', sprintf(
+            '%s %d staff, updated %d, skipped %d.',
+            $verb,
+            $summary['created'],
+            $summary['updated'],
+            $summary['skipped'],
+        ).($summary['lines'] ? ' Details: '.implode(' | ', $summary['lines']) : ''));
     }
 }

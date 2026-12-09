@@ -64,6 +64,50 @@ class ImportTicketingStaffTest extends TestCase
         $this->assertSame(0, User::where('staff_id', 'ADM-0001')->count());
     }
 
+    public function test_admin_can_import_via_admin_button(): void
+    {
+        $admin = User::factory()->admin()->create(['username' => 'admin']);
+        $db = $this->makeTicketingFixture([
+            ['ADM-0001', 'System Administrator', 'admin@local', 'staff', 1, 1],
+            ['CUST-1001', 'Jane Doe', 'jane@acme.com', 'customer', 0, 1],
+        ]);
+
+        $this->actingAs($admin)->post('/admin/users/import-ticketing', [
+            'source' => 'sqlite',
+            'path' => $db,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['staff_id' => 'ADM-0001']);
+        $this->assertDatabaseMissing('users', ['staff_id' => 'CUST-1001']);
+    }
+
+    public function test_import_button_dry_run_writes_nothing(): void
+    {
+        $admin = User::factory()->admin()->create(['username' => 'admin']);
+        $db = $this->makeTicketingFixture([
+            ['ADM-0001', 'System Administrator', 'admin@local', 'staff', 1, 1],
+        ]);
+
+        $this->actingAs($admin)->post('/admin/users/import-ticketing', [
+            'source' => 'sqlite',
+            'path' => $db,
+            'dry_run' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(0, User::where('staff_id', 'ADM-0001')->count());
+    }
+
+    public function test_non_admin_cannot_use_import_button(): void
+    {
+        $manager = User::factory()->create(['username' => 'mgr']);
+        $db = $this->makeTicketingFixture([]);
+
+        $this->actingAs($manager)->post('/admin/users/import-ticketing', [
+            'source' => 'sqlite',
+            'path' => $db,
+        ])->assertForbidden();
+    }
+
     /**
      * @param  list<array{0:string,1:string,2:?string,3:string,4:int,5:int}>  $rows
      */
