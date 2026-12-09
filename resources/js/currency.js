@@ -266,6 +266,8 @@ function boot(page) {
       let rateLine = '';
       if (rate != null) {
         rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}`;
+      } else if (ratesLoaded && rateSource !== 'mid') {
+        rateLine = '<span class="cc-rate-missing">No official quote for this currency</span>';
       }
 
       const card = document.createElement('div');
@@ -536,30 +538,109 @@ function boot(page) {
     if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
   });
 
+  /* ---------------- rate sources ---------------- */
+  const srcToggle = page.querySelector('.cc-src-toggle');
+  const srcButtons = [...page.querySelectorAll('.cc-src-btn')];
+  const srcHint = $('cc-src-hint');
+  const SOURCE_HINTS = {
+    mid: 'Interbank middle rate, what you see on most converters.',
+    bnm: 'Official Bank Negara Malaysia quotes (MYR-based), updated each business day.',
+    mas: 'Official Monetary Authority of Singapore quotes (SGD-based), updated each business day.',
+  };
+  let rateSource = 'mid';
+  let ratesLoaded = false;
+
+  function setSourceButtons() {
+    srcButtons.forEach((btn) => {
+      const active = btn.getAttribute('data-source') === rateSource;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (srcHint) srcHint.textContent = SOURCE_HINTS[rateSource] || '';
+  }
+
+  function markLoading(message) {
+    statusEl.classList.remove('is-live', 'is-offline');
+    statusText.textContent = message;
+  }
+
+  /** Mid-market feed, fetched directly by the browser (CORS-enabled). */
+  function loadMidRates() {
+    return fetch('https://open.er-api.com/v6/latest/USD')
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.result !== 'success') throw new Error('Rate feed returned an error');
+        return {
+          rates: data.rates,
+          label: 'Mid-market rates',
+          stamp: new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        };
+      });
+  }
+
+  /** Central-bank feeds, proxied through the app (no CORS, cached server-side). */
+  function loadBankRates(source) {
+    return fetch('/currency/rates?source=' + encodeURIComponent(source))
+      .then((response) =>
+        response.json().then((body) => ({ ok: response.ok, body }))
+      )
+      .then(({ ok, body }) => {
+        if (!ok || !body || !body.rates) {
+          throw new Error((body && body.message) || 'Rate feed unavailable');
+        }
+        return {
+          rates: body.rates,
+          label: body.label + (body.stale ? ' (cached)' : ''),
+          stamp: body.date || '',
+        };
+      });
+  }
+
+  function applyRates(payload) {
+    rates = payload.rates;
+    ratesLoaded = true;
+    persistSelected();
+    renderList();
+    renderRecent();
+    renderGrid();
+
+    updatedEl.textContent = payload.label + (payload.stamp ? ' · ' + payload.stamp : '');
+    statusEl.classList.remove('is-offline');
+    statusEl.classList.add('is-live');
+    statusText.textContent = 'Live rates';
+    page.classList.remove('is-loading');
+  }
+
+  function switchSource(source) {
+    if (source === rateSource) return;
+    const previous = rateSource;
+    rateSource = source;
+    ratesLoaded = false;
+    setSourceButtons();
+    markLoading('Loading ' + (source === 'mid' ? 'mid-market' : source.toUpperCase()) + ' rates…');
+
+    const request = source === 'mid' ? loadMidRates() : loadBankRates(source);
+    request.then(applyRates).catch((error) => {
+      console.error(error);
+      rateSource = previous;
+      ratesLoaded = true;
+      setSourceButtons();
+      markOffline('Could not load that rate source. Check the network and try again.');
+    });
+  }
+
+  srcToggle.addEventListener('click', (e) => {
+    const btn = e.target.closest('.cc-src-btn');
+    if (btn) switchSource(btn.getAttribute('data-source'));
+  });
+
   /* ---------------- boot ---------------- */
   renderGrid();
   updateCount();
+  setSourceButtons();
 
-  fetch('https://open.er-api.com/v6/latest/USD')
-    .then((response) => response.json())
-    .then((data) => {
-      if (data.result !== 'success') throw new Error('Rate feed returned an error');
-
-      rates = data.rates;
-      persistSelected();
-      renderList();
-      renderRecent();
-      renderGrid();
-
-      updatedEl.textContent = 'Updated ' + new Date().toLocaleString('en-GB', {
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-      });
-
-      statusEl.classList.remove('is-offline');
-      statusEl.classList.add('is-live');
-      statusText.textContent = 'Live rates';
-      page.classList.remove('is-loading');
-    })
+  loadMidRates()
+    .then(applyRates)
     .catch((error) => {
       console.error(error);
       markOffline('Could not reach the rates service');

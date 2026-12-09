@@ -724,6 +724,22 @@ body.is-navigating { cursor: progress; }
 .cc-updated { font-size: .74rem; color: var(--muted); margin: 0 2px 16px; }
 .cc-foot { font-size: .72rem; color: var(--muted); margin: 20px 2px 0; }
 
+.cc-src-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 2px 16px; }
+.cc-src-label { font-size: .74rem; font-weight: 600; color: var(--muted); }
+.cc-src-toggle {
+  display: inline-flex; background: var(--card-soft); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px; gap: 2px;
+}
+.cc-src-btn {
+  border: none; background: transparent; color: var(--muted);
+  font-size: .76rem; font-weight: 600; padding: 6px 12px; border-radius: 4px;
+  transition: background .2s ease, color .2s ease;
+}
+.cc-src-btn:hover { color: var(--ink); }
+.cc-src-btn.is-active { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(44, 34, 30, .12); }
+.cc-src-hint { font-size: .72rem; color: var(--muted); }
+.cc-rate-missing { font-style: italic; }
+
 .cc-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 14px;

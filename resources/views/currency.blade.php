@@ -24,6 +24,16 @@
 
   <div class="cc-updated" id="cc-updated">Rates not loaded yet.</div>
 
+  <div class="cc-src-row">
+    <span class="cc-src-label">Rate source</span>
+    <div class="cc-src-toggle" role="group" aria-label="Rate source">
+      <button type="button" class="cc-src-btn is-active" data-source="mid" aria-pressed="true">Mid-market</button>
+      <button type="button" class="cc-src-btn" data-source="bnm" aria-pressed="false">BNM · MYR</button>
+      <button type="button" class="cc-src-btn" data-source="mas" aria-pressed="false">MAS · SGD</button>
+    </div>
+    <span class="cc-src-hint" id="cc-src-hint">Interbank middle rate, what you see on most converters.</span>
+  </div>
+
   <div class="cc-grid" id="cc-grid" aria-live="polite"></div>
 
   <p class="cc-foot">Your currency selection and recent picks are remembered on this computer only.</p>

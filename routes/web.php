@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CurrencyRateController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\SsoController;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PortalController::class, 'index'])->name('portal');
 Route::get('/wifi', [PortalController::class, 'showWifi'])->name('wifi');
 Route::get('/currency', [PortalController::class, 'showCurrency'])->name('currency');
+Route::get('/currency/rates', [CurrencyRateController::class, 'rates'])
+    ->name('currency.rates')
+    ->middleware('throttle:60,1');
 Route::get('/2048', [PortalController::class, 'showGame2048'])->name('game2048');
 Route::get('/services/ping', [PortalController::class, 'pingServices'])->name('services.ping');
 Route::get('/services/{service}/ping', [PortalController::class, 'pingService'])->name('services.ping_one');
