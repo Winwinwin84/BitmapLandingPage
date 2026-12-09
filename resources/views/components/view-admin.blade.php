@@ -235,15 +235,61 @@
           <div class="row-item" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div>
               <div class="nr-title">{{ $u->name }} <span style="font-size:0.78rem;color:var(--muted);font-weight:500;">({{ $u->username ?? $u->email }})</span></div>
-              <div class="nr-meta">{{ $u->email }} · {{ $u->is_admin ? 'Admin' : 'Portal Manager' }}</div>
+              <div class="nr-meta">
+                {{ $u->email }} · {{ $u->is_admin ? 'Admin' : 'Portal Manager' }}
+                @if($u->staff_id)<span style="font-size:0.78rem;color:var(--muted);"> · Staff ID: {{ $u->staff_id }}</span>@endif
+                @if(!$u->active)<span style="font-size:0.78rem;color:#b91c1c;font-weight:600;"> · Disabled</span>@endif
+              </div>
             </div>
-            @if(auth()->id() !== $u->id)
-              <form method="POST" action="{{ route('admin.users.destroy', $u) }}" onsubmit="return confirm('Remove user {{ $u->username ?? $u->email }}?')">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="tool-btn danger" title="Delete user">🗑</button>
-              </form>
-            @endif
+            <div style="display:flex;gap:8px;align-items:center">
+              <button type="button" class="tool-btn" title="Edit user" onclick="document.getElementById('edit-user-{{ $u->id }}').toggleAttribute('hidden')">✎</button>
+              @if(auth()->id() !== $u->id)
+                <form method="POST" action="{{ route('admin.users.destroy', $u) }}" onsubmit="return confirm('Remove user {{ $u->username ?? $u->email }}?')">
+                  @csrf
+                  @method('DELETE')
+                  <button type="submit" class="tool-btn danger" title="Delete user">🗑</button>
+                </form>
+              @endif
+            </div>
+            <form id="edit-user-{{ $u->id }}" method="POST" action="{{ route('admin.users.update', $u) }}" hidden style="width:100%;border-top:1px dashed var(--muted, #ccc);padding-top:10px;margin-top:4px">
+              @csrf
+              @method('PUT')
+              <div class="field-grid">
+                <div class="field">
+                  <label>Full name</label>
+                  <input name="name" type="text" maxlength="80" value="{{ $u->name }}" required>
+                </div>
+                <div class="field">
+                  <label>Staff ID</label>
+                  <input name="staff_id" type="text" maxlength="40" value="{{ $u->staff_id }}" placeholder="e.g. STAFF-042">
+                </div>
+                <div class="field">
+                  <label>Email</label>
+                  <input name="email" type="email" maxlength="120" value="{{ $u->email }}" required>
+                </div>
+                <div class="field">
+                  <label>New password (leave blank to keep)</label>
+                  <input name="password" type="password" minlength="6" placeholder="Unchanged">
+                </div>
+              </div>
+              <div class="check-row" style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap">
+                @if(auth()->id() !== $u->id)
+                  <label style="font-size:0.82rem;font-weight:500;cursor:pointer;display:flex;gap:6px;align-items:center">
+                    <input type="hidden" name="is_admin" value="0">
+                    <input type="checkbox" name="is_admin" value="1" {{ $u->is_admin ? 'checked' : '' }}> Admin
+                  </label>
+                  <label style="font-size:0.82rem;font-weight:500;cursor:pointer;display:flex;gap:6px;align-items:center">
+                    <input type="hidden" name="active" value="0">
+                    <input type="checkbox" name="active" value="1" {{ $u->active ? 'checked' : '' }}> Active
+                  </label>
+                @else
+                  <span style="font-size:0.78rem;color:var(--muted);">Editing your own account: role and active state are locked.</span>
+                @endif
+              </div>
+              <div style="margin-top:12px;display:flex;justify-content:flex-end">
+                <button type="submit" class="btn btn-sm">Save changes</button>
+              </div>
+            </form>
           </div>
         @empty
           <div class="empty-note">No users found.</div>
@@ -260,6 +306,10 @@
           <div class="field">
             <label for="usr-username">Username</label>
             <input id="usr-username" name="username" type="text" maxlength="40" value="{{ old('username') }}" placeholder="e.g. jane" required>
+          </div>
+          <div class="field">
+            <label for="usr-staff-id">Staff ID</label>
+            <input id="usr-staff-id" name="staff_id" type="text" maxlength="40" value="{{ old('staff_id') }}" placeholder="e.g. STAFF-042">
           </div>
           <div class="field">
             <label for="usr-email">Email</label>

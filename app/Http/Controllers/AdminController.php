@@ -438,6 +438,7 @@ class AdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'username' => ['required', 'string', 'max:40', 'alpha_dash', Rule::unique('users', 'username')],
+            'staff_id' => ['nullable', 'string', 'max:40', 'alpha_dash', Rule::unique('users', 'staff_id')],
             'email' => ['required', 'email', 'max:120', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:6'],
             'is_admin' => ['sometimes', 'boolean'],
@@ -446,9 +447,11 @@ class AdminController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'username' => $data['username'],
+            'staff_id' => $data['staff_id'] ?? null,
             'email' => $data['email'],
             'password' => $data['password'],
             'is_admin' => $request->boolean('is_admin'),
+            'active' => true,
         ]);
 
         if ($request->wantsJson()) {
@@ -456,6 +459,40 @@ class AdminController extends Controller
         }
 
         return back()->with('status', 'User created successfully.');
+    }
+
+    /**
+     * Update a staff directory entry (admin only).
+     */
+    public function updateUser(Request $request, User $user): JsonResponse|RedirectResponse
+    {
+        abort_unless($request->user()?->is_admin, 403);
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:80'],
+            'email' => ['sometimes', 'required', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
+            'staff_id' => ['nullable', 'string', 'max:40', 'alpha_dash', Rule::unique('users', 'staff_id')->ignore($user->id)],
+            'is_admin' => ['sometimes', 'boolean'],
+            'active' => ['sometimes', 'boolean'],
+            'password' => ['nullable', 'string', 'min:6'],
+        ]);
+
+        // Never let an admin lock themselves out by demoting or deactivating their own account.
+        if ($request->user()->is($user)) {
+            unset($data['is_admin'], $data['active']);
+        }
+
+        if (array_key_exists('password', $data) && empty($data['password'])) {
+            unset($data['password']);
+        }
+
+        $user->update($data);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'user' => $user]);
+        }
+
+        return back()->with('status', 'User updated successfully.');
     }
 
     /**

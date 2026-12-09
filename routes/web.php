@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\SsoController;
 use Illuminate\Support\Facades\Route;
 
 // Public Staff Portal
@@ -20,6 +21,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Public Notice creation (Staff Portal "＋ Post" modal)
 Route::post('/notices', [AdminController::class, 'storeNotice'])->name('notices.public_store');
+
+// Launch SSO (auth-protected): mint a signed token and hand off to a service
+Route::middleware('auth')->get('/sso/launch/{service}', [SsoController::class, 'launch'])->name('sso.launch');
 
 // Admin panel (auth-protected)
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
@@ -44,6 +48,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
     // Portal Users (admin only)
     Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+    Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
     Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
 
     // Backup & Restore

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\StaffVerifyController;
 use App\Models\Bookmark;
 use App\Models\Notice;
 use App\Models\PortalSetting;
@@ -20,6 +21,9 @@ Route::get('/bookmarks', fn () => response()->json(Bookmark::ordered()->get()));
 
 // Public notice submission from Staff Portal
 Route::post('/notices', [AdminController::class, 'storeNotice']);
+
+// Internal credential check for connected services (shared-secret protected)
+Route::post('/auth/verify', StaffVerifyController::class)->middleware('throttle:10,1');
 
 // Authenticated API operations
 Route::middleware('auth:sanctum')->group(function () {
