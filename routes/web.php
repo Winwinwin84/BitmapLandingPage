@@ -50,7 +50,6 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
     Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
-    Route::post('/users/import-ticketing', [AdminController::class, 'importTicketingStaff'])->name('users.import_ticketing');
 
     // Backup & Restore
     Route::get('/export', [AdminController::class, 'exportConfig'])->name('export');

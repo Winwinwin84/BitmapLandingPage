@@ -53,6 +53,15 @@ class SsoLaunchTest extends TestCase
         $this->assertSame('user-'.$user->id, $payload['sub']);
     }
 
+    public function test_ticketing_service_can_be_launched(): void
+    {
+        $user = User::factory()->create(['staff_id' => 'STAFF-042']);
+
+        $response = $this->actingAs($user)->get('/sso/launch/ticketing');
+
+        $response->assertRedirectContains('http://ticketing.test/sso/consume?token=');
+    }
+
     public function test_unknown_service_is_rejected(): void
     {
         $user = User::factory()->create();

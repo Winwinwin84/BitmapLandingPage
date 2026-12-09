@@ -23,6 +23,7 @@ class SsoController extends Controller
 
         $payload = [
             'sub' => $user->staff_id ?: 'user-'.$user->id,
+            'username' => $user->username,
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->is_admin ? 'admin' : 'staff',

@@ -331,52 +331,6 @@
     </section>
     @endif
 
-    @if(auth()->user()?->is_admin)
-    <!-- Temporary: staff migration from ticketing system (remove when done) -->
-    <section class="card-panel admin-section">
-      <h3><span aria-hidden="true">🔁</span> Import Staff from Ticketing System</h3>
-      <p class="sec-desc">Temporary migration tool. Reads <strong>staff accounts only</strong> (never customers) from the ticketing system database and adds them to the staff directory above. Safe to re-run: existing staff are matched by Staff ID or email, not duplicated.</p>
-
-      @if($errors->has('import'))
-        <div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 14px;border-radius:10px;font-size:0.85rem;margin-bottom:12px">{{ $errors->first('import') }}</div>
-      @endif
-
-      <form method="POST" action="{{ route('admin.users.import_ticketing') }}">
-        @csrf
-        <div class="field-grid">
-          <div class="field">
-            <label for="imp-host">Database host</label>
-            <input id="imp-host" name="host" type="text" maxlength="120" value="{{ old('host', '192.168.100.4') }}" required>
-          </div>
-          <div class="field">
-            <label for="imp-port">Port</label>
-            <input id="imp-port" name="port" type="number" min="1" max="65535" value="{{ old('port', 5432) }}">
-          </div>
-          <div class="field">
-            <label for="imp-db">Database name</label>
-            <input id="imp-db" name="database" type="text" maxlength="120" value="{{ old('database', 'support_portal') }}" required>
-          </div>
-          <div class="field">
-            <label for="imp-user">Database user</label>
-            <input id="imp-user" name="db_user" type="text" maxlength="80" value="{{ old('db_user', 'postgres') }}" required autocomplete="off">
-          </div>
-          <div class="field">
-            <label for="imp-pass">Database password</label>
-            <input id="imp-pass" name="db_password" type="password" maxlength="200" placeholder="Not stored" autocomplete="new-password">
-          </div>
-        </div>
-        <input type="hidden" name="source" value="pgsql">
-        <div class="check-row" style="margin-top:12px;">
-          <input type="checkbox" name="dry_run" id="imp-dry-run" value="1" checked>
-          <label for="imp-dry-run" style="font-size:0.82rem; font-weight:500; cursor:pointer;">Dry run (preview only, writes nothing)</label>
-        </div>
-        <div style="margin-top:14px;display:flex;justify-content:flex-end">
-          <button type="submit" class="btn btn-sm">🔁 Import Staff</button>
-        </div>
-      </form>
-    </section>
-    @endif
-
     <!-- Backup & Restore -->
     <section class="card-panel admin-section">
       <h3><span aria-hidden="true">🧷</span> Backup &amp; Restore</h3>
