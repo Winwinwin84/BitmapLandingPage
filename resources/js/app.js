@@ -146,6 +146,9 @@
   function applyTheme() {
     const t = currentTheme();
     document.documentElement.dataset.theme = t;
+    // The anti-flash boot script may have pinned an inline night background;
+    // CSS variables handle the theme from here on.
+    document.documentElement.style.backgroundColor = '';
     const btn = $('#theme-btn');
     if (btn) {
       btn.textContent = t === 'day' ? '☾' : '☀';

@@ -63,14 +63,20 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+/* The opaque page background must live on html: #bg-wrap sits at z-index -1,
+   and a body background would paint on top of it and hide the wallpaper. */
+html {
+  background: var(--bg);
+  transition: background .4s ease;
+}
 body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background: var(--bg);
+  background: transparent;
   color: var(--ink);
   min-height: 100vh;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  transition: background .4s ease, color .4s ease;
+  transition: color .4s ease;
 }
 h1, h2, h3 {
   font-family: 'Fraunces', Georgia, serif;

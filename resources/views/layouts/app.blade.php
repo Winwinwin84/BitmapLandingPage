@@ -29,7 +29,6 @@
       background-color: #1B1512;
     }
     body {
-      background-color: var(--bg);
       color: var(--ink);
       margin: 0;
     }
