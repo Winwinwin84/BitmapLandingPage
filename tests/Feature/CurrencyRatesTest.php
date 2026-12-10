@@ -71,6 +71,60 @@ class CurrencyRatesTest extends TestCase
         $this->assertArrayNotHasKey('BLANK', $rates);
     }
 
+    public function test_hlb_rates_are_parsed_from_the_rates_page(): void
+    {
+        $html = <<<'HTML'
+        <html><body><table>
+          <tr><td>RINGGIT TO 1 UNIT OF FOREIGN CURRENCY</td><td>US DOLLAR (USD)</td><td>Selling (TT/OD/TC) 4.2000</td><td>Buying (TT) 4.1000</td></tr>
+          <tr><td>AUSTRALIAN DOLLAR (AUD)</td><td>Selling (TT/OD/TC) 2.6000</td><td>Buying (TT) 2.5000</td></tr>
+          <tr><td>RINGGIT TO 100 UNITS OF FOREIGN CURRENCY</td><td>SINGAPORE DOLLAR (SGD)</td><td>Selling (TT/OD/TC) 325.7000</td><td>Buying (TT) 310.8000</td></tr>
+          <tr><td>NEW TAIWAN DOLLAR (TWD)</td><td>Selling (TT/OD/TC) 13.7100</td><td>Buying (TT) --</td><td>Buying (OD/TC) 12.0000</td></tr>
+        </table></body></html>
+        HTML;
+
+        Http::fake(['hlb.com.my/*' => Http::response($html)]);
+
+        $response = $this->getJson('/currency/rates?source=hlb');
+
+        $response->assertOk()
+            ->assertJsonPath('source', 'hlb')
+            ->assertJsonPath('base', 'MYR');
+
+        $rates = $response->json('rates');
+        // Mid of buy/sell: USD 4.15 MYR, AUD 2.55 MYR, SGD quoted per 100 units.
+        $this->assertEqualsWithDelta(1.0, $rates['USD'], 0.0001);
+        $this->assertEqualsWithDelta(4.15, $rates['MYR'], 0.0001);
+        $this->assertEqualsWithDelta(4.15 / 2.55, $rates['AUD'], 0.0001);
+        $this->assertEqualsWithDelta(4.15 / 3.1825, $rates['SGD'], 0.0001);
+        // TWD has no Buying (TT) rate and must be skipped, not read from the next column.
+        $this->assertArrayNotHasKey('TWD', $rates);
+    }
+
+    public function test_ocbc_rates_are_normalised_to_units_per_usd(): void
+    {
+        Http::fake([
+            'ocbc.com/*' => Http::response([
+                'lastUpdated' => '10 Dec 2026 10:00',
+                'fxRatesSgd' => [
+                    ['baseCurrencyCode' => 'USD', 'middleExchangeRate' => 1.30, 'unitForSGDExchange' => 1],
+                    ['baseCurrencyCode' => 'JPY', 'middleExchangeRate' => 0.85, 'unitForSGDExchange' => 100],
+                    ['baseCurrencyCode' => 'EUR', 'middleExchangeRate' => 1.40, 'unitForSGDExchange' => 1],
+                ],
+            ]),
+        ]);
+
+        $response = $this->getJson('/currency/rates?source=ocbc');
+
+        $response->assertOk()
+            ->assertJsonPath('source', 'ocbc')
+            ->assertJsonPath('base', 'SGD');
+
+        $rates = $response->json('rates');
+        $this->assertEqualsWithDelta(1.0, $rates['USD'], 0.0001);
+        $this->assertEqualsWithDelta(1.3, $rates['SGD'], 0.0001);
+        $this->assertEqualsWithDelta(1.3 / 0.0085, $rates['JPY'], 0.01);
+    }
+
     public function test_unparsable_feed_returns_service_unavailable(): void
     {
         // MAS maintenance windows answer HTTP 200 with an HTML page.

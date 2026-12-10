@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +31,12 @@ class CurrencyRateController extends Controller
 
     private const MAS_RESOURCE_ID = '95932927-c8bc-4e7a-b484-68a66a24edfe';
 
+    private const HLB_URL = 'https://www.hlb.com.my/en/global-markets/forex-rates.html';
+
+    private const OCBC_URL = 'https://www.ocbc.com/fxrates/bootstrap.json';
+
+    private const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36';
+
     private const FRESH_TTL = 21600;
 
     private const STALE_TTL = 604800;
@@ -36,14 +44,21 @@ class CurrencyRateController extends Controller
     public function rates(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'source' => ['required', 'string', 'in:bnm,mas'],
+            'source' => ['required', 'string', 'in:bnm,mas,hlb,ocbc'],
         ]);
         $source = $validated['source'];
 
         try {
-            $payload = $source === 'bnm' ? $this->fetchBnm() : $this->fetchMas();
+            $payload = match ($source) {
+                'bnm' => $this->fetchBnm(),
+                'mas' => $this->fetchMas(),
+                'hlb' => $this->fetchHlb(),
+                'ocbc' => $this->fetchOcbc(),
+            };
 
-            Cache::put($this->cacheKey($source), $payload, self::FRESH_TTL);
+            // Commercial banks reprice through the day; central banks quote once a day.
+            $ttl = in_array($source, ['hlb', 'ocbc'], true) ? 3600 : self::FRESH_TTL;
+            Cache::put($this->cacheKey($source), $payload, $ttl);
             Cache::put($this->staleKey($source), $payload, self::STALE_TTL);
 
             return response()->json($payload);
@@ -164,6 +179,114 @@ class CurrencyRateController extends Controller
     }
 
     /**
+     * Hong Leong Bank publishes its counter rates as a server-rendered HTML
+     * table: "RINGGIT TO 1 UNIT OF FOREIGN CURRENCY" with Selling (TT/OD/TC)
+     * and Buying (TT) columns. The midpoint of selling and buying is used for
+     * indicative conversion, mirroring the central-bank middle rates.
+     *
+     * @return array{source: string, base: string, label: string, date: string, rates: array<string, float>}
+     *
+     * @throws RuntimeException when the table cannot be found or parsed
+     */
+    private function fetchHlb(): array
+    {
+        $html = Http::withUserAgent(self::BROWSER_UA)
+            ->timeout(20)
+            ->get(self::HLB_URL)
+            ->throw()
+            ->body();
+
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding=UTF-8>'.$html);
+        libxml_clear_errors();
+
+        $xpath = new DOMXPath($document);
+        $perMyr = [];
+
+        foreach ($xpath->query('//tr') as $row) {
+            $text = preg_replace('/\s+/', ' ', strip_tags($row->textContent));
+            if (preg_match('/\(([A-Z]{3})\)/', $text, $code)
+                && preg_match('/Selling \(TT\/OD\/TC\)\s*([\d.,]+)/', $text, $sell)
+                && preg_match('/Buying \(TT\)\s*([\d.,]+)/', $text, $buy)) {
+                $selling = (float) str_replace(',', '', $sell[1]);
+                $buying = (float) str_replace(',', '', $buy[1]);
+                if ($selling > 0 && $buying > 0) {
+                    // The page has separate sections quoting per 1 unit and per 100 units.
+                    $unit = str_contains($text, 'RINGGIT TO 100 UNITS') ? 100 : 1;
+                    $perMyr[$code[1]] = (($selling + $buying) / 2) / $unit;
+                }
+            }
+        }
+
+        if (! isset($perMyr['USD']) || count($perMyr) < 2) {
+            throw new RuntimeException('Unexpected HLB exchange-rate page.');
+        }
+
+        $perMyr['MYR'] = 1.0;
+
+        return [
+            'source' => 'hlb',
+            'base' => 'MYR',
+            'label' => 'Hong Leong Bank (mid of buy/sell)',
+            'date' => '',
+            'rates' => $this->normalise($perMyr),
+        ];
+    }
+
+    /**
+     * OCBC Singapore exposes the JSON behind its rates page directly:
+     * fxRatesSgd entries with a middleExchangeRate quoted per
+     * unitForSGDExchange units of the foreign currency.
+     *
+     * @return array{source: string, base: string, label: string, date: string, rates: array<string, float>}
+     *
+     * @throws RuntimeException when the payload is missing or malformed
+     */
+    private function fetchOcbc(): array
+    {
+        $json = Http::withUserAgent(self::BROWSER_UA)
+            ->timeout(20)
+            ->get(self::OCBC_URL)
+            ->throw()
+            ->json();
+
+        $perSgd = [];
+        foreach ($json['fxRatesSgd'] ?? [] as $entry) {
+            $code = strtoupper((string) ($entry['baseCurrencyCode'] ?? ''));
+            $middle = $entry['middleExchangeRate'] ?? null;
+            if ($code === '' || $middle === null || (float) $middle <= 0) {
+                continue;
+            }
+            $unit = max(1, (int) ($entry['unitForSGDExchange'] ?? 1));
+            $perSgd[$code] = ((float) $middle) / $unit;
+        }
+
+        if (! isset($perSgd['USD']) || count($perSgd) < 2) {
+            throw new RuntimeException('Unexpected OCBC exchange-rate payload.');
+        }
+
+        $perSgd['SGD'] = 1.0;
+
+        $updated = (string) ($json['lastUpdated'] ?? '');
+        if ($updated !== '') {
+            try {
+                $updated = \Carbon::parse($updated)->format('j M Y, H:i');
+            } catch (Throwable) {
+                // keep the raw string if it is not a recognisable date
+            }
+        }
+
+        return [
+            'source' => 'ocbc',
+            'base' => 'SGD',
+            'label' => 'OCBC Singapore (mid of buy/sell)',
+            'date' => $updated,
+            'rates' => $this->normalise($perSgd),
+        ];
+    }
+
+    /**
      * Convert "base currency per unit of X" into "units of X per 1 USD" so the
      * converter can reuse the same USD-anchored maths as the mid-market feed.
      *
@@ -176,7 +299,9 @@ class CurrencyRateController extends Controller
 
         $rates = [];
         foreach ($basePerCurrency as $code => $amount) {
-            $rates[$code] = $basePerUsd / $amount;
+            if ($amount > 0) {
+                $rates[$code] = $basePerUsd / $amount;
+            }
         }
 
         return $rates;

@@ -29,7 +29,9 @@
     <div class="cc-src-toggle" role="group" aria-label="Rate source">
       <button type="button" class="cc-src-btn is-active" data-source="mid" aria-pressed="true">Mid-market</button>
       <button type="button" class="cc-src-btn" data-source="bnm" aria-pressed="false">BNM · MYR</button>
+      <button type="button" class="cc-src-btn" data-source="hlb" aria-pressed="false">HLB · MYR</button>
       <button type="button" class="cc-src-btn" data-source="mas" aria-pressed="false">MAS · SGD</button>
+      <button type="button" class="cc-src-btn" data-source="ocbc" aria-pressed="false">OCBC · SGD</button>
     </div>
     <span class="cc-src-hint" id="cc-src-hint">Interbank middle rate, what you see on most converters.</span>
   </div>

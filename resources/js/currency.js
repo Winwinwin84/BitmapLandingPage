@@ -545,7 +545,9 @@ function boot(page) {
   const SOURCE_HINTS = {
     mid: 'Interbank middle rate, what you see on most converters.',
     bnm: 'Official Bank Negara Malaysia quotes (MYR-based), updated each business day.',
+    hlb: 'Hong Leong Bank counter rates (MYR-based), mid of its buying and selling price.',
     mas: 'Official Monetary Authority of Singapore quotes (SGD-based), updated each business day.',
+    ocbc: 'OCBC Singapore rates (SGD-based), mid of its buying and selling price.',
   };
   let rateSource = 'mid';
   let ratesLoaded = false;
