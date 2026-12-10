@@ -779,6 +779,7 @@ body.is-navigating { cursor: progress; }
   font-variant-numeric: tabular-nums; margin-top: 7px; min-height: 1em;
 }
 .cc-rate-strong { color: var(--ink); font-weight: 600; }
+.cc-rate-src { opacity: .75; white-space: nowrap; }
 .cc-empty {
   grid-column: 1 / -1; text-align: center; padding: 26px 10px;
   font-size: .82rem; color: var(--muted);

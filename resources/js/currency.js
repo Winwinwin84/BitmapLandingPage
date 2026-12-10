@@ -265,7 +265,7 @@ function boot(page) {
       const rate = rates[currency.code];
       let rateLine = '';
       if (rate != null) {
-        rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}`;
+        rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}<span class="cc-rate-src"> · ${SOURCE_SHORT[rateSource]}</span>`;
       } else if (ratesLoaded && rateSource !== 'mid') {
         rateLine = '<span class="cc-rate-missing">No official quote for this currency</span>';
       }
@@ -549,6 +549,7 @@ function boot(page) {
     mas: 'Official Monetary Authority of Singapore quotes (SGD-based), updated each business day.',
     ocbc: 'OCBC Singapore rates (SGD-based), mid of its buying and selling price.',
   };
+  const SOURCE_SHORT = { mid: 'Mid-market', bnm: 'BNM', hlb: 'HLB', mas: 'MAS', ocbc: 'OCBC' };
   let rateSource = 'mid';
   let ratesLoaded = false;
 
