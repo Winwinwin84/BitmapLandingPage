@@ -125,11 +125,39 @@ class CurrencyRatesTest extends TestCase
         $this->assertEqualsWithDelta(1.3 / 0.0085, $rates['JPY'], 0.01);
     }
 
-    public function test_unparsable_feed_returns_service_unavailable(): void
+    public function test_mas_falls_back_to_ecb_rates_when_the_datastore_is_down(): void
     {
         // MAS maintenance windows answer HTTP 200 with an HTML page.
         Http::fake([
             'eservices.mas.gov.sg/*' => Http::response('<!DOCTYPE html><html><head><title>MAS</title></head><body>maintenance</body></html>', 200),
+            'api.frankfurter.dev/*' => Http::response([
+                'date' => '2026-12-09',
+                'base' => 'SGD',
+                'rates' => ['USD' => 1 / 1.3, 'EUR' => 1 / 1.4, 'JPY' => 90.0],
+            ]),
+        ]);
+
+        $response = $this->getJson('/currency/rates?source=mas');
+
+        $response->assertOk()
+            ->assertJsonPath('source', 'mas')
+            ->assertJsonPath('base', 'SGD')
+            ->assertJsonPath('date', '2026-12-09');
+        $this->assertStringContainsString('ECB', $response->json('label'));
+
+        $rates = $response->json('rates');
+        $this->assertEqualsWithDelta(1.0, $rates['USD'], 0.0001);
+        $this->assertEqualsWithDelta(1.3, $rates['SGD'], 0.0001);
+        $this->assertEqualsWithDelta(1.3 / 1.4, $rates['EUR'], 0.0001);
+        $this->assertEqualsWithDelta(1.3 * 90.0, $rates['JPY'], 0.01);
+    }
+
+    public function test_unparsable_feed_returns_service_unavailable(): void
+    {
+        // MAS maintenance page and the ECB fallback both failing => 503.
+        Http::fake([
+            'eservices.mas.gov.sg/*' => Http::response('<!DOCTYPE html><html><head><title>MAS</title></head><body>maintenance</body></html>', 200),
+            'api.frankfurter.dev/*' => Http::response('gateway error', 502),
         ]);
 
         $this->getJson('/currency/rates?source=mas')->assertStatus(503);

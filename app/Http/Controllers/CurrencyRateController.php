@@ -126,15 +126,33 @@ class CurrencyRateController extends Controller
     }
 
     /**
-     * MAS "Exchange Rates - End of Period, Daily": one row per business day
-     * with columns such as usd_sgd (S$ per unit) or jpy_sgd_100 (S$ per 100
-     * units).
+     * MAS "Exchange Rates - End of Period, Daily". Tries the official MAS
+     * datastore first and falls back to the ECB daily reference rates
+     * (mirrored by frankfurter.dev) while MAS's API gateway is down for its
+     * extended maintenance window, so the source keeps working either way.
+     *
+     * @return array{source: string, base: string, label: string, date: string, rates: array<string, float>}
+     */
+    private function fetchMas(): array
+    {
+        try {
+            return $this->fetchMasDatastore();
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->fetchSgdFallback();
+        }
+    }
+
+    /**
+     * Official MAS datastore: one row per business day with columns such as
+     * usd_sgd (S$ per unit) or jpy_sgd_100 (S$ per 100 units).
      *
      * @return array{source: string, base: string, label: string, date: string, rates: array<string, float>}
      *
      * @throws RuntimeException when the payload is missing or malformed
      */
-    private function fetchMas(): array
+    private function fetchMasDatastore(): array
     {
         $json = Http::timeout(15)
             ->get(self::MAS_URL, [
@@ -174,6 +192,47 @@ class CurrencyRateController extends Controller
             'base' => 'SGD',
             'label' => 'Monetary Authority of Singapore',
             'date' => (string) ($record['end_of_day'] ?? ''),
+            'rates' => $this->normalise($perSgd),
+        ];
+    }
+
+    /**
+     * Alternate route for SGD-based rates: the ECB daily reference rates
+     * mirrored by frankfurter.dev (no API key, same business-day cadence as
+     * MAS). Used only while the MAS datastore is unreachable so the MAS toggle
+     * keeps working; the label makes the substitution visible to the user.
+     *
+     * @return array{source: string, base: string, label: string, date: string, rates: array<string, float>}
+     *
+     * @throws RuntimeException when the payload is missing or malformed
+     */
+    private function fetchSgdFallback(): array
+    {
+        $json = Http::timeout(15)
+            ->get('https://api.frankfurter.dev/v1/latest', ['base' => 'SGD'])
+            ->throw()
+            ->json();
+
+        // frankfurter quotes "X per 1 SGD"; invert to "SGD per 1 X".
+        $perSgd = [];
+        foreach ($json['rates'] ?? [] as $code => $amount) {
+            $amount = (float) $amount;
+            if ($amount > 0) {
+                $perSgd[strtoupper((string) $code)] = 1 / $amount;
+            }
+        }
+
+        if (! isset($perSgd['USD']) || count($perSgd) < 2) {
+            throw new RuntimeException('Unexpected SGD fallback exchange-rate payload.');
+        }
+
+        $perSgd['SGD'] = 1.0;
+
+        return [
+            'source' => 'mas',
+            'base' => 'SGD',
+            'label' => 'MAS unavailable — ECB reference rates',
+            'date' => (string) ($json['date'] ?? ''),
             'rates' => $this->normalise($perSgd),
         ];
     }

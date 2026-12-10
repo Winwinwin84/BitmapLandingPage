@@ -262,10 +262,12 @@ function boot(page) {
     const frag = document.createDocumentFragment();
 
     selectedCurrencies.forEach((currency) => {
-      const rate = rates[currency.code];
+      const rate = effRate(currency.code);
       let rateLine = '';
       if (rate != null) {
-        rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}<span class="cc-rate-src"> · ${SOURCE_SHORT[rateSource]}</span>`;
+        const markedUp = marginActive() && currency.code !== 'USD';
+        const srcLabel = ` · ${SOURCE_SHORT[rateSource]}${markedUp ? ' +5%' : ''}`;
+        rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}<span class="cc-rate-src">${srcLabel}</span>`;
       } else if (ratesLoaded && rateSource !== 'mid') {
         rateLine = '<span class="cc-rate-missing">No official quote for this currency</span>';
       }
@@ -459,7 +461,7 @@ function boot(page) {
       return;
     }
 
-    const sourceRate = rates[sourceCode];
+    const sourceRate = effRate(sourceCode);
     if (!sourceRate) return;
     const usdValue = numValue / sourceRate;
 
@@ -467,13 +469,14 @@ function boot(page) {
       if (c.code === sourceCode) return;
       const targetInput = document.getElementById(`cc-input-${c.code}`);
       if (!targetInput) return;
-      const targetRate = rates[c.code];
+      const targetRate = effRate(c.code);
       if (!targetRate) return;
       targetInput.value = formatNumber(usdValue * targetRate);
     });
   }
 
   function resetValues() {
+    lastInput = null;
     selectedCurrencies.forEach((c) => {
       const el = document.getElementById(`cc-input-${c.code}`);
       if (el) el.value = '';
@@ -526,6 +529,7 @@ function boot(page) {
   grid.addEventListener('input', (e) => {
     const target = e.target;
     if (target.tagName === 'INPUT' && target.hasAttribute('data-code')) {
+      lastInput = { code: target.getAttribute('data-code'), value: target.value };
       handleInput(target.getAttribute('data-code'), target.value);
     }
   });
@@ -552,6 +556,50 @@ function boot(page) {
   const SOURCE_SHORT = { mid: 'Mid-market', bnm: 'BNM', hlb: 'HLB', mas: 'MAS', ocbc: 'OCBC' };
   let rateSource = 'mid';
   let ratesLoaded = false;
+
+  /* ---------------- sales margin ----------------
+   * Sales colleagues quote customers in MYR/SGD while suppliers bill in
+   * USD/MYR. The +5% toggle marks up the selected bank rate so the MYR/SGD
+   * boxes read as a ready selling price. Mid-market is a reference rate and
+   * deliberately excluded.
+   */
+  const MARGIN_MULTIPLIER = 1.05;
+  const STORAGE_KEY_MARGIN = 'staffhub-currency:margin';
+  const marginBtn = $('cc-margin-btn');
+  let marginOn = loadJSON(STORAGE_KEY_MARGIN, false) === true;
+  let lastInput = null;
+
+  function marginActive() {
+    return marginOn && rateSource !== 'mid';
+  }
+
+  function effRate(code) {
+    const rate = rates[code];
+    if (rate == null) return rate;
+    // USD is the anchor: marking it up too would cancel the margin out
+    // whenever the amount is typed into the USD box.
+    if (code === 'USD' || !marginActive()) return rate;
+    return rate * MARGIN_MULTIPLIER;
+  }
+
+  function setMarginBtn() {
+    const active = marginActive();
+    marginBtn.classList.toggle('is-active', active);
+    marginBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    marginBtn.disabled = rateSource === 'mid';
+  }
+
+  marginBtn.addEventListener('click', () => {
+    marginOn = !marginOn;
+    saveJSON(STORAGE_KEY_MARGIN, marginOn);
+    setMarginBtn();
+    renderGrid();
+    if (lastInput) {
+      const sourceInput = document.getElementById('cc-input-' + lastInput.code);
+      if (sourceInput) sourceInput.value = lastInput.value;
+      handleInput(lastInput.code, lastInput.value);
+    }
+  });
 
   function setSourceButtons() {
     srcButtons.forEach((btn) => {
@@ -620,6 +668,7 @@ function boot(page) {
     rateSource = source;
     ratesLoaded = false;
     setSourceButtons();
+    setMarginBtn();
     markLoading('Loading ' + (source === 'mid' ? 'mid-market' : source.toUpperCase()) + ' rates…');
 
     const request = source === 'mid' ? loadMidRates() : loadBankRates(source);
@@ -628,6 +677,7 @@ function boot(page) {
       rateSource = previous;
       ratesLoaded = true;
       setSourceButtons();
+      setMarginBtn();
       markOffline('Could not load that rate source. Check the network and try again.');
     });
   }
@@ -641,6 +691,7 @@ function boot(page) {
   renderGrid();
   updateCount();
   setSourceButtons();
+  setMarginBtn();
 
   loadMidRates()
     .then(applyRates)

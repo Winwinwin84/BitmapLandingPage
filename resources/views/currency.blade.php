@@ -33,6 +33,8 @@
       <button type="button" class="cc-src-btn" data-source="mas" aria-pressed="false">MAS · SGD</button>
       <button type="button" class="cc-src-btn" data-source="ocbc" aria-pressed="false">OCBC · SGD</button>
     </div>
+    <button type="button" class="cc-margin-btn" id="cc-margin-btn" aria-pressed="false" disabled
+            title="Adds 5% on top of the selected bank or central-bank rate for a quick selling-price reference.">+5% margin</button>
     <span class="cc-src-hint" id="cc-src-hint">Interbank middle rate, what you see on most converters.</span>
   </div>
 

@@ -739,6 +739,14 @@ body.is-navigating { cursor: progress; }
 .cc-src-btn.is-active { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(44, 34, 30, .12); }
 .cc-src-hint { font-size: .72rem; color: var(--muted); }
 .cc-rate-missing { font-style: italic; }
+.cc-margin-btn {
+  border: 1px solid var(--border); background: var(--card-soft); color: var(--muted);
+  font-size: .76rem; font-weight: 600; padding: 6px 12px; border-radius: 6px;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.cc-margin-btn:hover:not(:disabled) { color: var(--ink); }
+.cc-margin-btn.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cc-margin-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 .cc-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
