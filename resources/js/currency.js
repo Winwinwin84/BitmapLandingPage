@@ -261,13 +261,22 @@ function boot(page) {
   function renderGrid() {
     const frag = document.createDocumentFragment();
 
+    // Bank feeds re-anchor the rate line to the quoting bank's own currency
+    // (BNM/HLB quote MYR per unit, MAS/OCBC quote SGD), mid-market stays USD.
+    let anchorCode = rateBase;
+    let anchorRate = effRate(anchorCode);
+    if (anchorRate == null) {
+      anchorCode = 'USD';
+      anchorRate = effRate('USD');
+    }
+
     selectedCurrencies.forEach((currency) => {
       const rate = effRate(currency.code);
       let rateLine = '';
-      if (rate != null) {
-        const markedUp = marginActive() && currency.code !== 'USD';
+      if (rate != null && anchorRate != null) {
+        const markedUp = marginActive() && (currency.code === 'USD') !== (anchorCode === 'USD');
         const srcLabel = ` · ${SOURCE_SHORT[rateSource]}${markedUp ? ' +5%' : ''}`;
-        rateLine = `<span class="cc-rate-strong">1 USD</span> = ${formatNumber(rate)} ${currency.code}<span class="cc-rate-src">${srcLabel}</span>`;
+        rateLine = `<span class="cc-rate-strong">1 ${anchorCode}</span> = ${formatNumber(rate / anchorRate)} ${currency.code}<span class="cc-rate-src">${srcLabel}</span>`;
       } else if (ratesLoaded && rateSource !== 'mid') {
         rateLine = '<span class="cc-rate-missing">No official quote for this currency</span>';
       }
@@ -555,6 +564,7 @@ function boot(page) {
   };
   const SOURCE_SHORT = { mid: 'Mid-market', bnm: 'BNM', hlb: 'HLB', mas: 'MAS', ocbc: 'OCBC' };
   let rateSource = 'mid';
+  let rateBase = 'USD';
   let ratesLoaded = false;
 
   /* ---------------- sales margin ----------------
@@ -623,6 +633,7 @@ function boot(page) {
         if (data.result !== 'success') throw new Error('Rate feed returned an error');
         return {
           rates: data.rates,
+          base: 'USD',
           label: 'Mid-market rates',
           stamp: new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
         };
@@ -641,6 +652,7 @@ function boot(page) {
         }
         return {
           rates: body.rates,
+          base: body.base || 'USD',
           label: body.label + (body.stale ? ' (cached)' : ''),
           stamp: body.date || '',
         };
@@ -649,6 +661,7 @@ function boot(page) {
 
   function applyRates(payload) {
     rates = payload.rates;
+    rateBase = payload.base || 'USD';
     ratesLoaded = true;
     persistSelected();
     renderList();
