@@ -264,19 +264,20 @@ function boot(page) {
     // Bank feeds re-anchor the rate line to the quoting bank's own currency
     // (BNM/HLB quote MYR per unit, MAS/OCBC quote SGD), mid-market stays USD.
     let anchorCode = rateBase;
-    let anchorRate = effRate(anchorCode);
+    let anchorRate = rates[anchorCode];
     if (anchorRate == null) {
       anchorCode = 'USD';
-      anchorRate = effRate('USD');
+      anchorRate = rates['USD'];
     }
 
     selectedCurrencies.forEach((currency) => {
-      const rate = effRate(currency.code);
+      const rate = rates[currency.code];
       let rateLine = '';
       if (rate != null && anchorRate != null) {
-        const markedUp = marginActive() && (currency.code === 'USD') !== (anchorCode === 'USD');
+        const markedUp = marginActive() && currency.code !== anchorCode;
+        const shown = (rate / anchorRate) * (markedUp ? MARGIN_MULTIPLIER : 1);
         const srcLabel = ` · ${SOURCE_SHORT[rateSource]}${markedUp ? ' +5%' : ''}`;
-        rateLine = `<span class="cc-rate-strong">1 ${anchorCode}</span> = ${formatNumber(rate / anchorRate)} ${currency.code}<span class="cc-rate-src">${srcLabel}</span>`;
+        rateLine = `<span class="cc-rate-strong">1 ${anchorCode}</span> = ${formatNumber(shown)} ${currency.code}<span class="cc-rate-src">${srcLabel}</span>`;
       } else if (ratesLoaded && rateSource !== 'mid') {
         rateLine = '<span class="cc-rate-missing">No official quote for this currency</span>';
       }
@@ -470,17 +471,20 @@ function boot(page) {
       return;
     }
 
-    const sourceRate = effRate(sourceCode);
+    const sourceRate = rates[sourceCode];
     if (!sourceRate) return;
     const usdValue = numValue / sourceRate;
+    // The margin marks up every converted output, so each box reads as a
+    // selling price no matter which currency the amount was typed in.
+    const factor = marginActive() ? MARGIN_MULTIPLIER : 1;
 
     selectedCurrencies.forEach((c) => {
       if (c.code === sourceCode) return;
       const targetInput = document.getElementById(`cc-input-${c.code}`);
       if (!targetInput) return;
-      const targetRate = effRate(c.code);
+      const targetRate = rates[c.code];
       if (!targetRate) return;
-      targetInput.value = formatNumber(usdValue * targetRate);
+      targetInput.value = formatNumber(usdValue * targetRate * factor);
     });
   }
 
@@ -581,15 +585,6 @@ function boot(page) {
 
   function marginActive() {
     return marginOn && rateSource !== 'mid';
-  }
-
-  function effRate(code) {
-    const rate = rates[code];
-    if (rate == null) return rate;
-    // USD is the anchor: marking it up too would cancel the margin out
-    // whenever the amount is typed into the USD box.
-    if (code === 'USD' || !marginActive()) return rate;
-    return rate * MARGIN_MULTIPLIER;
   }
 
   function setMarginBtn() {
